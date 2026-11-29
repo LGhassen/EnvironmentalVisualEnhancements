@@ -105,6 +105,7 @@ namespace Atmosphere
         bool renderingEnabled = false;
         bool isInitialized = false;
         bool useLightVolume = false;
+        bool renderResolutionNeedsUpdate = false;
 
         private Camera targetCamera;
 
@@ -285,7 +286,29 @@ namespace Atmosphere
                 commandBuffer[false, false, 0].name = "EVE Raymarched Volumetrics Renderer VR left eye CommandBuffer";
             }
 
+            GameEvents.OnGameSettingsApplied.Add(OnGameSettingsApplied);
+
             isInitialized = true;
+        }
+
+        private void OnGameSettingsApplied()
+        {
+            renderResolutionNeedsUpdate = true;
+        }
+
+        private void HandleRenderResolutionChange()
+        {
+            // Screenshot mode scales the resolution for a single frame, so wait until it is over
+            if (!renderResolutionNeedsUpdate || cloudsScreenshotModeEnabled)
+                return;
+
+            renderResolutionNeedsUpdate = false;
+
+            int previousWidth = screenWidth, previousHeight = screenHeight;
+            SetRenderAndUpscaleResolutions();
+
+            if (screenWidth != previousWidth || screenHeight != previousHeight)
+                ResizeRenderTextures();
         }
 
         private void HandleScreenshotMode()
@@ -313,36 +336,41 @@ namespace Atmosphere
 
                 SetNewRaysAndPaddedScreenResolution();
 
-                RenderTextureUtils.ResizeRTHistoryManager(packedNewRaysRT, newRaysRenderWidth, newRaysRenderHeight);
-                RenderTextureUtils.ResizeRTHistoryManager(packedOverlapRaysRT, newRaysRenderWidth, newRaysRenderHeight);
-
-                RenderTextureUtils.ResizeRT(unpackedNewRaysRT, newRaysRenderWidth, newRaysRenderHeight);
-                RenderTextureUtils.ResizeRT(unpackedMotionVectorsRT, newRaysRenderWidth, newRaysRenderHeight);
-                RenderTextureUtils.ResizeRT(unpackedWeightedDepth, newRaysRenderWidth, newRaysRenderHeight);
-                RenderTextureUtils.ResizeRT(motionVectorsScratchRT, newRaysRenderWidth, newRaysRenderHeight);
-                RenderTextureUtils.ResizeRT(depthScratchRT, newRaysRenderWidth, newRaysRenderHeight);
-                RenderTextureUtils.ResizeRT(rayPlacementTentativeRT, newRaysRenderWidth, newRaysRenderHeight);
-                RenderTextureUtils.ResizeRT(rayPlacementIndexRT, newRaysRenderWidth, newRaysRenderHeight);
-                
-                RenderTextureUtils.ResizeRTHistoryManager(historyRT, screenWidth, screenHeight);
-                RenderTextureUtils.ResizeRTHistoryManager(historyMotionVectorsRT, screenWidth, screenHeight);
-                RenderTextureUtils.ResizeRTHistoryManager(historyDistanceRT, screenWidth, screenHeight);
-                RenderTextureUtils.ResizeRTHistoryManager(upscalingHeuristics, screenWidth, screenHeight);
-
-                reconstructCloudsMaterial.SetVector("reconstructedTextureResolution", new Vector2(screenWidth, screenHeight));
-                reconstructCloudsMaterial.SetVector("invReconstructedTextureResolution", new Vector2(1.0f / (float)screenWidth, 1.0f / (float)screenHeight));
-
-                reconstructCloudsMaterial.SetVector("paddedReconstructedTextureResolution", new Vector2(paddedScreenWidth, paddedScreenHeight));
-                reconstructCloudsMaterial.SetVector("invPaddedReconstructedTextureResolution", new Vector2(1.0f / (float)paddedScreenWidth, 1.0f / (float)paddedScreenHeight));
-
-                reconstructCloudsMaterial.SetVector("newRaysRenderResolution", new Vector2(newRaysRenderWidth, newRaysRenderHeight));
-                reconstructCloudsMaterial.SetVector("invNewRaysRenderResolution", new Vector2(1.0f / (float)newRaysRenderWidth, 1.0f / (float)newRaysRenderHeight));
-
-                reconstructCloudsMaterial.SetInt(ShaderProperties.reprojectionXfactor_PROPERTY, reprojectionXfactor);
-                reconstructCloudsMaterial.SetInt(ShaderProperties.reprojectionYfactor_PROPERTY, reprojectionYfactor);
-
-                UpdateRayPlacementMaterialParams();
+                ResizeRenderTextures();
             }
+        }
+
+        private void ResizeRenderTextures()
+        {
+            RenderTextureUtils.ResizeRTHistoryManager(packedNewRaysRT, newRaysRenderWidth, newRaysRenderHeight);
+            RenderTextureUtils.ResizeRTHistoryManager(packedOverlapRaysRT, newRaysRenderWidth, newRaysRenderHeight);
+
+            RenderTextureUtils.ResizeRT(unpackedNewRaysRT, newRaysRenderWidth, newRaysRenderHeight);
+            RenderTextureUtils.ResizeRT(unpackedMotionVectorsRT, newRaysRenderWidth, newRaysRenderHeight);
+            RenderTextureUtils.ResizeRT(unpackedWeightedDepth, newRaysRenderWidth, newRaysRenderHeight);
+            RenderTextureUtils.ResizeRT(motionVectorsScratchRT, newRaysRenderWidth, newRaysRenderHeight);
+            RenderTextureUtils.ResizeRT(depthScratchRT, newRaysRenderWidth, newRaysRenderHeight);
+            RenderTextureUtils.ResizeRT(rayPlacementTentativeRT, newRaysRenderWidth, newRaysRenderHeight);
+            RenderTextureUtils.ResizeRT(rayPlacementIndexRT, newRaysRenderWidth, newRaysRenderHeight);
+
+            RenderTextureUtils.ResizeRTHistoryManager(historyRT, screenWidth, screenHeight);
+            RenderTextureUtils.ResizeRTHistoryManager(historyMotionVectorsRT, screenWidth, screenHeight);
+            RenderTextureUtils.ResizeRTHistoryManager(historyDistanceRT, screenWidth, screenHeight);
+            RenderTextureUtils.ResizeRTHistoryManager(upscalingHeuristics, screenWidth, screenHeight);
+
+            reconstructCloudsMaterial.SetVector("reconstructedTextureResolution", new Vector2(screenWidth, screenHeight));
+            reconstructCloudsMaterial.SetVector("invReconstructedTextureResolution", new Vector2(1.0f / (float)screenWidth, 1.0f / (float)screenHeight));
+
+            reconstructCloudsMaterial.SetVector("paddedReconstructedTextureResolution", new Vector2(paddedScreenWidth, paddedScreenHeight));
+            reconstructCloudsMaterial.SetVector("invPaddedReconstructedTextureResolution", new Vector2(1.0f / (float)paddedScreenWidth, 1.0f / (float)paddedScreenHeight));
+
+            reconstructCloudsMaterial.SetVector("newRaysRenderResolution", new Vector2(newRaysRenderWidth, newRaysRenderHeight));
+            reconstructCloudsMaterial.SetVector("invNewRaysRenderResolution", new Vector2(1.0f / (float)newRaysRenderWidth, 1.0f / (float)newRaysRenderHeight));
+
+            reconstructCloudsMaterial.SetInt(ShaderProperties.reprojectionXfactor_PROPERTY, reprojectionXfactor);
+            reconstructCloudsMaterial.SetInt(ShaderProperties.reprojectionYfactor_PROPERTY, reprojectionYfactor);
+
+            UpdateRayPlacementMaterialParams();
         }
 
         private void SetRenderAndUpscaleResolutions()
@@ -518,6 +546,7 @@ namespace Atmosphere
         {
             if (renderingEnabled)
             {
+                HandleRenderResolutionChange();
                 HandleScreenshotMode();
 
                 Vector3 cameraPosition = gameObject.transform.position;
@@ -1107,6 +1136,8 @@ namespace Atmosphere
 
         void Cleanup()
         {
+            GameEvents.OnGameSettingsApplied.Remove(OnGameSettingsApplied);
+
             ReleaseRenderTextures();
 
             if (targetCamera != null)

@@ -44,8 +44,15 @@ namespace Atmosphere
             sunLight = Sun.Instance.GetComponent<Light>();
 
             GameEvents.OnCameraChange.Add(RegisterInternalCamera);
+            GameEvents.OnGameSettingsApplied.Add(UpdateRenderers);
 
             downscaleDepthMaterial = new Material(ShaderLoaderClass.FindShader("EVE/DownscaleDepth"));
+        }
+
+        private void OnDestroy()
+        {
+            GameEvents.OnCameraChange.Remove(RegisterInternalCamera);
+            GameEvents.OnGameSettingsApplied.Remove(UpdateRenderers);
         }
 
         private void SetupGameObject()
@@ -266,6 +273,10 @@ namespace Atmosphere
 
         private Material blendScreenSpaceShadowsMaterial, downscaleDepthMaterial;
 
+        private List<Material> cloud2DShadowMaterials, eclipseMaterials;
+        private Material lightVolumeShadowMaterial;
+        private bool commandBufferNeedsUpdate = false;
+
         public void Init(Light light, bool isReflectionProbeCamera)
         {
             this.light = light;
@@ -328,6 +339,13 @@ namespace Atmosphere
 
         public void OnPreCull()
         {
+            if (commandBufferNeedsUpdate)
+            {
+                commandBufferNeedsUpdate = false;
+                SetRenderingResolution();
+                RecordCommandBuffer();
+            }
+
             if (renderingCommandBuffer != null)
             { 
                 light.AddCommandBuffer(LightEvent.AfterScreenspaceMask, renderingCommandBuffer);
@@ -376,6 +394,17 @@ namespace Atmosphere
         }
 
         public void UpdateCommandBuffer(List<Material> cloud2DShadowMaterials, List<Material> eclipseMaterials, Material lightVolumeShadowMaterial)
+        {
+            this.cloud2DShadowMaterials = cloud2DShadowMaterials;
+            this.eclipseMaterials = eclipseMaterials;
+            this.lightVolumeShadowMaterial = lightVolumeShadowMaterial;
+
+            // Retooled's camera stack is only sized at the rescaled size while the camera is
+            // rendering, so we defer recording the command buffer until OnPreCull.
+            this.commandBufferNeedsUpdate = true;
+        }
+
+        private void RecordCommandBuffer()
         {
             if (renderingCommandBuffer != null && displayCommandBuffer != null)
             { 
