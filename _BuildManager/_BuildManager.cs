@@ -43,6 +43,7 @@ namespace _BuildManager
             String location = Path.GetDirectoryName(buildManager.Location);
             List<AssemblyName> assemblies = AppDomain.CurrentDomain.GetAssemblies()
                 .Where(x => !x.IsDynamic)
+                .Where(x => !string.IsNullOrEmpty(x.Location))
                 .Where(x => Path.GetDirectoryName(x.Location) == location)
                 .Select(x => x.GetName()).ToList();
 
