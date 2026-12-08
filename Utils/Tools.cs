@@ -152,7 +152,7 @@ namespace Utils
 
         public static bool IsUnifiedCameraMode()
         {
-            return SystemInfo.graphicsDeviceVersion.Contains("Direct3D 11.0");
+            return SystemInfo.graphicsDeviceVersion.Contains("Direct3D");
         }
     }
 }
